@@ -10,6 +10,8 @@ import { exportIFC, guid } from "../pontoon_app/static/engine/ifc.js";
 import { KINDS } from "../pontoon_app/static/engine/project.js";
 import { equilibrium, initial } from "../pontoon_app/static/engine/hydro.js";
 import { variants, summarise } from "../pontoon_app/static/engine/options.js";
+import { buildSheets, schedulesCSV, pileParams, meshFor } from "../pontoon_app/static/engine/drawings.js";
+import { toPDF, toDXF, toSVG } from "../pontoon_app/static/engine/sheetout.js";
 
 for (const c of CHECKS) {
   test(`verify: ${c.name}`, () => {
@@ -385,4 +387,75 @@ test("geometry: every item of every new option is finite", () => {
       assert.ok(!nums.includes("NaN"), `${JSON.stringify(p)} ${it.name}`);
     }
   }
+});
+
+// 4. Construction drawings (PT-000 to PT-600): every option builds, the PDF and DXF are well formed,
+//    and the drawings, the IFC and the calculation agree on the designed sizes.
+const plain = (r) => JSON.parse(JSON.stringify(r, (k, v) => (typeof v === "function" ? undefined : v)));
+function sheetsOK(sheets, label) {
+  assert.equal(sheets.length, 8, label);
+  for (const s of sheets) {
+    for (const e of s.ents) {
+      const nums = [...(e.p || []), ...(e.pts || []).flat(), e.r ?? 0, e.h ?? 0];
+      assert.ok(nums.every(Number.isFinite), `${label} ${s.no} ${e.t} ${e.s || ""}`);
+      if (e.t === "x") assert.ok(!/NaN|undefined|Infinity/.test(e.s), `${label} ${s.no}: ${e.s}`);
+    }
+  }
+}
+
+test("drawings: every type × mooring option and every layout builds eight clean sheets", () => {
+  const extra = [{ layout: { shape: "comb" } }, { layout: { shape: "L" } }, { layout: { shape: "T" } }, { layout: { shape: "U" } }, { layout: { shape: "custom" } },
+    { layout: { berthing: "alongside" } }, { design: { use: "jetski" } }, { design: { use: "ferry" } }, { type: "steel", section: { form: "tubes" } },
+    { piles: { type: "concrete", concrete: { shape: "round" } } }, { mooring: { type: "chains", anchor: "screw" } }, { mooring: { type: "chains", anchor: "drag" } },
+    { mooring: { type: "elastic" } }, { mooring: { type: "arms" } }, { gangway: { type: "beam" } }, { layout: { accessible: true } }];
+  const all = [...variants({}).map((v) => [v.key, v.project]), ...extra.map((p) => [JSON.stringify(p), p])];
+  for (const [label, p] of all) {
+    const r = plain(analyse(p)); // the page draws from the worker's copy, without functions
+    sheetsOK(buildSheets(r, { version: "test", date: "2026-01-01" }), label);
+    assert.ok(schedulesCSV(r).length > 100, label);
+  }
+});
+
+test("drawings: the PDF has a valid cross-reference table and one page per sheet", () => {
+  const sheets = buildSheets(analyse({}), { date: "2026-01-01" });
+  const pdf = toPDF(sheets), txt = new TextDecoder("latin1").decode(pdf);
+  assert.ok(txt.startsWith("%PDF-1.4") && txt.trimEnd().endsWith("%%EOF"));
+  assert.equal((txt.match(/\/Type \/Page\b/g) || []).length, 8);
+  const sx = +txt.match(/startxref\s+(\d+)/)[1];
+  assert.equal(txt.slice(sx, sx + 4), "xref");
+  const n = +txt.slice(sx).match(/xref\s+0 (\d+)/)[1];
+  const offs = [...txt.slice(sx).matchAll(/(\d{10}) 00000 n/g)].map((m) => +m[1]);
+  assert.equal(offs.length, n - 1);
+  offs.forEach((o, i) => assert.ok(txt.slice(o).startsWith(`${i + 1} 0 obj`), `object ${i + 1} at ${o}`));
+});
+
+test("drawings: the DXF is R12 with the layers, and sheets sit side by side", () => {
+  const sheets = buildSheets(analyse({}), { date: "2026-01-01" });
+  const dxf = toDXF(sheets).replace(/\r\n/g, "\n");
+  assert.ok(dxf.startsWith("0\nSECTION") && dxf.trimEnd().endsWith("EOF"));
+  assert.ok(/AC1009/.test(dxf));
+  for (const L of ["S-PONT", "S-PILE", "S-DIMS", "S-TITLE"]) assert.ok(dxf.includes(`\n2\n${L}\n`), L);
+  const xs = [...dxf.matchAll(/\n10\n(-?[\d.]+)\n/g)].map((m) => +m[1]);
+  assert.ok(Math.max(...xs) > 7 * 841, "eight A1 sheets in a row");
+  assert.ok(toSVG(sheets[1]).startsWith("<svg"));
+});
+
+test("drawings: mesh is the lightest AS/NZS 4671 SL mesh with enough area", () => {
+  assert.equal(meshFor(252).name, "SL92");
+  assert.ok(meshFor(252).area >= 252);
+  assert.equal(meshFor(179).name, "SL72");
+  assert.equal(meshFor(400).name, "SL81");
+  assert.ok(meshFor(393).area >= 393);
+});
+
+test("drawings: piles are drawn and modelled at the designed size, not the input size", () => {
+  const r = analyse({});
+  const P = pileParams(r);
+  assert.equal(P.d, r.piles.size.d);
+  assert.equal(P.t, r.piles.size.t);
+  const ifc = exportIFC(r, { now: new Date(0) });
+  assert.ok(ifc.includes(`${(P.d / 2000).toString().replace(/0+$/, "")}`) || ifc.includes(String(P.d / 2000)));
+  assert.ok(ifc.includes(`'${meshFor(+r.project.section.mesh).name}'`), "IFC mesh name matches the drawings");
+  const pile = buildSheets(r, { date: "2026-01-01" })[4];
+  assert.ok(pile.ents.some((e) => e.t === "x" && e.s.includes(r.piles.ps.desc.slice(0, 12))), "pile section is labelled with the designed size");
 });
