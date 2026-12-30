@@ -9,6 +9,7 @@ import { analyse } from "../pontoon_app/static/engine/analyse.js";
 import { exportIFC, guid } from "../pontoon_app/static/engine/ifc.js";
 import { KINDS } from "../pontoon_app/static/engine/project.js";
 import { equilibrium, initial } from "../pontoon_app/static/engine/hydro.js";
+import { variants, summarise } from "../pontoon_app/static/engine/options.js";
 
 for (const c of CHECKS) {
   test(`verify: ${c.name}`, () => {
@@ -33,8 +34,8 @@ for (const k of KINDS) {
   });
 }
 
-test("concrete, framed and attenuator defaults pass every check", () => {
-  for (const k of ["concrete", "framed", "attenuator"]) assert.ok(results[k].pass, `${k}: ${results[k].worst?.name}`);
+test("every pontoon type's defaults pass every check", () => {
+  for (const k of KINDS) assert.ok(results[k].pass, `${k}: ${results[k].worst?.name}`);
 });
 
 test("a heavier deck floats lower", () => {
@@ -129,4 +130,64 @@ test("IFC export carries the detailing: mesh, joint rods, guides", () => {
   assert.ok(/IFCREINFORCINGMESH\(/.test(ifc), "mesh");
   assert.ok(/\.THREADEDROD\./.test(ifc), "joint rods");
   assert.ok(/Guide G1/.test(ifc), "pile guides");
+});
+
+test("modular: a single layer cannot keep the chine under; the auto build-up can", () => {
+  const one = analyse({ type: "modular", section: { layers: 1, ballast: 0 } });
+  assert.ok(one.checks.some((c) => c.name === "Opposite chine stays submerged" && !c.pass));
+  const r = results.modular;
+  assert.equal(r.layout.auto.layers, 2);
+  assert.ok(r.layout.auto.ballast >= 0 && r.layout.auto.ballast <= 3);
+  assert.ok(r.floats.walkway.chine >= 0 && r.floats.finger.chine >= 0);
+  assert.ok(r.layout.walkW <= 3.0, "keeps a usual width rather than widening");
+  assert.ok(r.advice.some((a) => /two layers/.test(a.text)));
+});
+
+test("no width passes: the narrowest practical width is kept, not the widest", () => {
+  const r = analyse({ type: "modular", section: { layers: 1, ballast: 0 } });
+  assert.equal(r.layout.walkW, 2.5);
+  assert.ok(r.advice.some((a) => /narrowest practical width/.test(a.text)));
+});
+
+test("piles: spacing is closed when no standard pile works, unless told not to", () => {
+  const r = analyse({ type: "framed", piles: { type: "timber" } });
+  assert.ok(r.piles.spacingClosed && r.piles.spacing < 12 && r.pass);
+  assert.equal(r.project.piles.spacing, r.piles.spacing);
+  const held = analyse({ type: "framed", piles: { type: "timber", autoSpacing: false } });
+  assert.ok(held.piles.autoFailed && !held.piles.spacingClosed);
+});
+
+test("piles: shear is the largest along the pile, at least the load at the guide", () => {
+  const r = results.concrete, c = r.checks.find((x) => x.name === "Pile shear");
+  assert.ok(c.value >= Math.max(...r.piles.results.map((x) => x.H)) - 1e-9);
+});
+
+test("precast piles: ties add Vus and lift the shear capacity", () => {
+  const a = analyse({ piles: { type: "concrete", auto: false, concrete: { lig: 0 } } });
+  const b = analyse({ piles: { type: "concrete", auto: false, concrete: { lig: 12, ligS: 150 } } });
+  assert.ok(b.piles.ps.phiV > 2 * a.piles.ps.phiV);
+});
+
+test("pile top level can be given and is checked", () => {
+  const lo = analyse({ piles: { top: 2.0 } });
+  const c = lo.checks.find((x) => x.name.startsWith("Pile top"));
+  assert.equal(lo.piles.pileTop, 2.0);
+  assert.equal(c.pass, false);
+});
+
+test("rowing / launching pontoon: 1.0 kPa stability, 125 mm freeboard, 85 % waterplane", () => {
+  const r = analyse({ type: "framed", design: { use: "launching" } });
+  const fb = r.checks.find((c) => c.group === "Main walkway" && c.name === "Freeboard to flotation, stability load");
+  assert.equal(fb.limit, 0.125);
+  assert.ok(r.checks.some((c) => c.name.startsWith("Float waterplane")));
+  assert.ok(r.advice.some((a) => /notice/.test(a.text)));
+});
+
+test("options: 16 like-for-like variants, one marked current, each summarised", () => {
+  const v = variants({});
+  assert.equal(v.length, 16);
+  assert.equal(v.filter((x) => x.current).length, 1);
+  assert.ok(v.find((x) => x.current).key === "concrete:steel");
+  const s = summarise(results.framed);
+  assert.ok(s.pass && s.walkW > 0 && s.moor.massT > 0 && s.pontoonT > 0);
 });
