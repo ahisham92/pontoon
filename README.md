@@ -16,19 +16,36 @@ comes from nothing more than the boat length and the number of berths.
 | Framed | aluminium, steel or timber frame on HDPE floats |
 | Modular | HDPE cube floats, one or two layers, with ballast if needed (chosen for you) |
 | Wave attenuator | deep ballasted concrete box, Macagno transmission |
+| Steel | welded steel box (hull girder with effective widths, plates, stiffeners) or steel tubes under a frame and deck (AS 4100) |
 
-Layouts: one straight arm, an arm with a landward walkway (L), an arm with a T-head, or several
-arms off a spine walkway (comb) with the AS 3962 fairway between them. General or accessible
-marina berths.
+Uses: marina berths between fingers, ferry / passenger landings (alongside berthing, 5 kPa crowd
+to AS/NZS 1170.1 C5, 0.4 m/s berthing), jet ski docks (a drive-on port per craft), work / service
+pontoons (owner's deck load and point load, berthing alongside), and rowing / launching pontoons.
 
-Moorings: guide piles, either steel CHS (AS 4100, corrosion allowance), precast concrete square
-or round (AS 3600) or round timber (AS 1720.1), with ground resistance by Broms and φg from
-AS 2159; or crossed studless chains (catenary, corrosion, FOS 3) to concrete anchor blocks.
+Layouts: one straight arm, an arm with a landward walkway (L), an arm with a T-head, several
+arms off a spine walkway (comb) with the AS 3962 fairway between them, a U (two arms joined by a
+head), or a layout you draw on a plan, run by run. General or accessible marina berths.
+
+Moorings:
+- Guide piles: steel CHS (AS 4100, corrosion allowance), steel H-piles (AS/NZS 3679.1 UCs, major
+  axis across the arm, lateral-torsional buckling), concrete-filled steel tubes (AS/NZS 2327 plastic
+  section), FRP composite tubes, hollow or filled (ACI 440.1R, ASCE LRFD pre-standard, supplier's
+  values), precast concrete square or round (AS 3600) or round timber (AS 1720.1).
+- Ground: one to three layers of sand, clay or weak rock. One soil layer uses Broms; layered ground
+  and rock use the general limit-equilibrium mechanism with Reese (1997) for rock, and a rock socket
+  of at least 2D when the toe reaches rock. φg from AS 2159.
+- Chains (catenary, corrosion, FOS 3), or elastic mooring lines (solved for the offset, rated load,
+  sway at SLS, reserve buoyancy with the line pull), to concrete blocks, screw anchors (individual
+  bearing method) or drag anchors.
+- Fixed arms to a quay wall: pinned CHS struts, slope at the extreme levels, hinge pins and anchors.
+
+Gangway: truss or, for short spans, a beam gangway (two RHS stringers), in aluminium 6061-T6,
+6063-T6, 6351-T6, 6082-T6 or 5083-H111, or galvanised steel; chosen for you when left on Auto.
 
 ## Comparing options
 
 The **Compare options** tab designs the same boats, site and layout as every pontoon type on
-every mooring (16 options), each with its own widths, cube build-up and lightest pile, and lists
+every mooring (45 options: five pontoon types on nine moorings), each with its own widths, cube build-up and lightest pile, and lists
 which pass, the highest ratio, the widths, the pontoon weight, the mooring and its material.
 **Use** switches the project to that option.
 
@@ -80,9 +97,11 @@ The Report button prints all of it.
 
 ## Verification
 
-`engine/verify.js` runs the engine against 24 independent closed-form answers (beam theory,
+`engine/verify.js` runs the engine against 37 independent closed-form answers (beam theory,
 Hetényi, free–free vibration, wall-sided formula, linear wave theory, AS 4100, AS 3600 (bending and shear with ties), Broms,
-AS/NZS 1170.2, AS 1170.4 and AS 2159 tables, chain catenary, AS 4100 bolts, AS 3962:2020 tables). They run in the app (Verification tab) and in CI.
+AS/NZS 1170.2, AS 1170.4 and AS 2159 tables, chain catenary, AS 4100 bolts, AS 3962:2020 tables, the layered-ground mechanism
+against Broms, Reese weak rock, H-pile properties, the concrete-filled tube plastic moment, FRP
+tubes, the steel box girder and screw anchors). They run in the app (Verification tab) and in CI.
 Values to confirm before issue are listed in the Design basis tab.
 
 ## Revit
@@ -93,7 +112,9 @@ diagonals and cross beams as `IfcMember` with hollow profiles, an `IfcPlate` dec
 roller axles), framed pontoon stringers and joists as `IfcMember`, deck mesh as
 `IfcReinforcingMesh`, joint rods as `IfcMechanicalFastener`, pile guides and chains as
 `IfcMember`, chain padeyes and shackles as `IfcDiscreteAccessory`, and anchor blocks as
-`IfcFooting`, each with a `PT_Design` property set (sizes, levels, governing ratios). The files
+`IfcFooting`; H-piles on I-shape profiles, screw anchors, elastic lines with their riser chains,
+mooring arms as struts with the quay wall, steel pontoons, and the beam gangway's stringers,
+posts and handrails; each with a `PT_Design` property set (sizes, levels, governing ratios). The files
 pass the IfcOpenShell schema validator. In Revit: Insert → Link IFC.
 
 ## Running it

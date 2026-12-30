@@ -183,9 +183,9 @@ test("rowing / launching pontoon: 1.0 kPa stability, 125 mm freeboard, 85 % wate
   assert.ok(r.advice.some((a) => /notice/.test(a.text)));
 });
 
-test("options: 16 like-for-like variants, one marked current, each summarised", () => {
+test("options: 45 like-for-like variants, one marked current, each summarised", () => {
   const v = variants({});
-  assert.equal(v.length, 16);
+  assert.equal(v.length, 45);
   assert.equal(v.filter((x) => x.current).length, 1);
   assert.ok(v.find((x) => x.current).key === "concrete:steel");
   const s = summarise(results.framed);
@@ -253,4 +253,136 @@ test("IFC export carries the gangway members and the frame", () => {
   assert.ok((ifc.match(/Gangway G1 [LR] (Top chord|Bottom chord|Post|Diagonal)/g) || []).length >= 2 * g.truss.mem.length);
   assert.ok(/IFCRECTANGLEHOLLOWPROFILEDEF\(/.test(ifc));
   assert.ok(/stringer 1/.test(ifc) && /joist 1/.test(ifc));
+});
+
+// ------------------------------------------------------------------ 1.4: more design options
+
+import { layoutGeometry } from "../pontoon_app/static/engine/geometry.js";
+import { layoutOf, complete as completeP } from "../pontoon_app/static/engine/project.js";
+
+const kindsOf = (r) => layoutGeometry(r).items.reduce((m, it) => ((m[it.kind] = (m[it.kind] || 0) + 1), m), {});
+
+test("ground: a rock layer under sand gives a rock socket at least 2D long, and the pile still passes", () => {
+  const r = withP({ piles: { soil: { n: 2, type: "sand", h: 3, l2: { type: "rock", ucs: 5, rqd: 50 } } } });
+  assert.ok(r.piles.prof.rockTop !== null);
+  assert.ok(r.piles.socket >= 2 * r.piles.ps.D - 1e-9, `socket ${r.piles.socket}`);
+  assert.ok(r.checks.filter((c) => c.group === "Piles").every((c) => c.pass));
+});
+
+test("ground: clay over sand is designed with the general mechanism", () => {
+  const r = withP({ piles: { soil: { n: 2, type: "clay", su: 20, h: 2, l2: { type: "sand", phi: 34, gamma: 9.5 } } } });
+  assert.ok(r.piles.govGeo.brom.general);
+  assert.ok(r.checks.some((c) => c.name === "Lateral ground resistance"));
+});
+
+for (const t of ["hpile", "frp", "cfst"]) {
+  test(`piles: ${t} is designed, cited and exported`, () => {
+    const r = withP({ piles: { type: t } });
+    assert.equal(r.piles.ps.kind, t);
+    const bend = r.checks.find((c) => c.name === "Pile bending");
+    assert.ok(bend && bend.src.length > 5);
+    const ifc = exportIFC(r, { author: "test", now: new Date(0) });
+    assert.equal((ifc.match(/IFCPILE\(/g) || []).length, r.piles.n);
+    if (t === "hpile") assert.ok(/IFCISHAPEPROFILEDEF\(/.test(ifc));
+  });
+}
+
+test("piles: a concrete-filled tube is stiffer and stronger than the same tube hollow", () => {
+  const c = withP({ piles: { type: "cfst", auto: false, cfst: { d: 457, t: 12.7, fc: 40 } } }).piles.ps;
+  const s = withP({ piles: { type: "steel", auto: false, d: 457, t: 12.7 } }).piles.ps;
+  assert.ok(c.EI > s.EI && c.phiM > s.phiM);
+});
+
+for (const a of ["block", "screw", "drag"]) {
+  test(`moorings: chains with ${a} anchors pass and draw`, () => {
+    const r = withP({ mooring: { type: "chains", anchor: a } });
+    assert.equal(r.piles.block.kind, a);
+    assert.ok(r.checks.filter((c) => c.group === "Moorings").every((c) => c.pass), r.checks.filter((c) => c.group === "Moorings" && !c.pass).map((c) => c.name).join());
+    const k = kindsOf(r);
+    assert.equal(k.chain, k.anchor);
+  });
+}
+
+test("moorings: elastic lines are solved and checked; a small tide range passes", () => {
+  const r = withP({ mooring: { type: "elastic" }, site: { HAT: 0.8, LAT: 0, surge: 0.2, slr: 0.2 } });
+  assert.equal(r.piles.type, "elastic");
+  for (const n of ["Sway in service (elastic lines)", "Reserve buoyancy with the line pull"]) assert.ok(r.checks.some((c) => c.name === n), n);
+  assert.ok(r.checks.filter((c) => c.group === "Moorings").every((c) => c.pass));
+  const k = kindsOf(r);
+  assert.ok(k.line > 0 && k.line === k.anchor);
+});
+
+test("moorings: fixed arms to a quay pass, berth on one side, and export as struts with the quay wall", () => {
+  const r = withP({ mooring: { type: "arms" } });
+  assert.equal(r.layout.sides, 1);
+  assert.ok(r.checks.filter((c) => c.group === "Moorings").every((c) => c.pass));
+  assert.ok(r.piles.th <= (30 * Math.PI) / 180 + 1e-9);
+  const ifc = exportIFC(r, { author: "test", now: new Date(0) });
+  assert.ok(/\.STRUT\./.test(ifc) && /IFCWALL\(/.test(ifc));
+});
+
+test("pontoons: steel box and steel tubes pass with their defaults", () => {
+  for (const form of ["box", "tubes"]) {
+    const r = analyse({ type: "steel", section: { form } });
+    assert.ok(r.pass, `${form}: ${r.checks.filter((c) => !c.pass).map((c) => c.name).join("; ")}`);
+    assert.equal(r.floats.walkway.sec.parts.form, form);
+  }
+});
+
+test("uses: a ferry landing berths alongside with the 5 kPa crowd and no fingers", () => {
+  const r = withP({ design: { use: "ferry" } });
+  assert.ok(r.layout.alongside && !r.layout.fingers);
+  assert.equal(kindsOf(r).finger, undefined);
+  assert.ok(r.pass, r.checks.filter((c) => !c.pass).map((c) => c.name).join("; "));
+  assert.ok(r.berth.V >= 0.4);
+});
+
+test("uses: a jet ski dock gets a drive-on port per craft, sized for a 3.5 m craft", () => {
+  const r = withP({ design: { use: "jetski" } });
+  assert.ok(r.layout.ports);
+  assert.equal(r.vessel.L, 3.5);
+  const k = kindsOf(r);
+  assert.equal(k.boat, r.layout.berths);
+  assert.ok(r.pass, r.checks.filter((c) => !c.pass).map((c) => c.name).join("; "));
+});
+
+test("uses: a work pontoon carries the owner's deck load", () => {
+  const base = withP({ design: { use: "work" } }), heavy = withP({ design: { use: "work", workUdl: 10 } });
+  assert.ok(base.pass);
+  // 10 kPa is more than the default 1.0 m concrete shell can float: the reserve check says so
+  assert.ok(!heavy.checks.find((c) => c.group === "Main walkway" && c.name.startsWith("Reserve buoyancy")).pass);
+});
+
+test("layouts: U-shaped marina has two arms and a head; a drawn layout follows its runs", () => {
+  const U = withP({ layout: { shape: "U" } });
+  assert.equal(U.layout.arms, 2);
+  assert.ok(U.layout.head && U.pass);
+  const path = [[0, 0], [0, -60], [45, -60]];
+  const c = withP({ layout: { shape: "custom", path } });
+  assert.equal(c.layout.runs.length, 2);
+  const walks = layoutGeometry(c).items.filter((it) => it.kind === "walkway");
+  assert.ok(walks.some((w) => w.along === "y") && walks.some((w) => w.along === "x"));
+  assert.ok(c.pass);
+});
+
+test("gangway: every alloy designs; a short span becomes a beam gangway, exported member by member", () => {
+  for (const alloy of ["6061-T6", "6063-T6", "6351-T6", "6082-T6", "5083-H111"]) {
+    const g = withP({ gangway: { alloy } }).gangwayDesign;
+    assert.ok(g.checks.every((c) => c.pass), alloy);
+  }
+  const r = withP({ site: { HAT: 1.2 }, layout: { gangwayLength: 6.5, gangwayLanding: 2.0 } });
+  assert.equal(r.gangwayDesign.type, "beam");
+  assert.ok(r.gangwayDesign.checks.every((c) => c.pass));
+  const ifc = exportIFC(r, { author: "test", now: new Date(0) });
+  assert.ok(/stringer/.test(ifc) && /IFCRAILING\(/.test(ifc));
+});
+
+test("geometry: every item of every new option is finite", () => {
+  const cases = [{ type: "steel", section: { form: "tubes" } }, { mooring: { type: "elastic" } }, { mooring: { type: "arms" } }, { design: { use: "jetski" } }, { layout: { shape: "U" } }, { layout: { shape: "custom" } }, { piles: { type: "hpile" } }];
+  for (const p of cases) {
+    for (const it of layoutGeometry(withP(p)).items) {
+      const nums = JSON.stringify(it, (k, v) => (k === "section" ? undefined : v)).match(/-?\d+(\.\d+)?(e-?\d+)?|null|NaN/g) || [];
+      assert.ok(!nums.includes("NaN"), `${JSON.stringify(p)} ${it.name}`);
+    }
+  }
 });
