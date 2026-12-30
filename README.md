@@ -52,10 +52,24 @@ which pass, the highest ratio, the widths, the pontoon weight, the mooring and i
 - **AS/NZS 1170.0, 1170.2, 1170.4**: return period from design life and importance, regional
   wind speed, and the earthquake spectrum acting on the piles.
 - **AS 4997**: design working life by category and a serviceability pile deflection check.
-- **Connections and gangway**: module joint and finger root rods (AS 4100 Cl 9.3.2), SHS pile
-  guide frames, and the gangway as two side trusses in aluminium (AS/NZS 1664.1) or steel,
-  auto-sized for strength, L/300 deflection and a 3 Hz frequency, with the landing pontoon
-  widened until it keeps the flotation reserve.
+- **Connections**: module joint and finger root rods (AS 4100 Cl 9.3.2); SHS pile guide frames
+  with their root welds (leg no larger than the wall), base plates and roller axles.
+- **Gangway, member by member**: two Pratt side trusses solved by the stiffness method for full,
+  half-span and moving point loads (AS 3962 Cl 4.5), AS/NZS 1170.1 handrail loads and wind through
+  plan bracing. Chords, posts, diagonals, cross beams and bracing are each the lightest section
+  that passes. Welded aluminium uses the heat-affected-zone strengths (6061-T6 Ftyw 105 MPa,
+  AS/NZS 1664.1 Section 7) wherever a weld is on a member, so a welded gangway is not undersized;
+  a bolted aluminium or galvanised steel gangway is designed too. The top chord's buckling length
+  comes from the U-frame stiffness. Also checked: welds, deck planks, the shore hinge (pin, lugs,
+  clevis, weld, anchors), the rollers (axle, wheel rating, runway length over the tide), L/300
+  deflection, 3 Hz frequency, and the dead load against the designed self-weight.
+- **Framed pontoons**: the frame is designed from its members: two stringers carry the module's
+  bending on the water (their EI is used for it), joists span between them, and the deck spans
+  between joists at the widest spacing that works. Aluminium (welded or bolted), galvanised
+  steel or hardwood; fingers also carry their root moment in plan.
+- **Chain fittings**: bow shackles at both ends (MBS after corrosion), a padeye, weld and bolts on
+  the pontoon (with the punching check of a cast-in nib for concrete pontoons) and the anchor
+  block U-bar.
 - **Structure**: each module as a beam on the hydrostatic (Winkler) spring, by finite elements.
 - **Piles**: elastic pile on a Winkler subgrade for M* and deflection; Broms for capacity.
 - **Motion**: heave, pitch, roll and flexural modes with added mass, arm sway and pile modes,
@@ -74,10 +88,13 @@ Values to confirm before issue are listed in the Design basis tab.
 ## Revit
 
 **Revit (IFC)** downloads an IFC4 model: pontoon modules and fingers as `IfcSlab`, piles as
-`IfcPile` (with reinforcement for precast piles), the gangway as `IfcBeam`, deck mesh as
+`IfcPile` (with reinforcement for precast piles), the gangway member by member (chords, posts,
+diagonals and cross beams as `IfcMember` with hollow profiles, an `IfcPlate` deck, hinge pins and
+roller axles), framed pontoon stringers and joists as `IfcMember`, deck mesh as
 `IfcReinforcingMesh`, joint rods as `IfcMechanicalFastener`, pile guides and chains as
-`IfcMember`, and anchor blocks as `IfcFooting`, each with a `PT_Design` property set (sizes,
-levels, governing ratios). In Revit: Insert → Link IFC.
+`IfcMember`, chain padeyes and shackles as `IfcDiscreteAccessory`, and anchor blocks as
+`IfcFooting`, each with a `PT_Design` property set (sizes, levels, governing ratios). The files
+pass the IfcOpenShell schema validator. In Revit: Insert → Link IFC.
 
 ## Running it
 
