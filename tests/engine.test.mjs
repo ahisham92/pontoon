@@ -191,3 +191,66 @@ test("options: 16 like-for-like variants, one marked current, each summarised", 
   const s = summarise(results.framed);
   assert.ok(s.pass && s.walkW > 0 && s.moor.massT > 0 && s.pontoonT > 0);
 });
+
+// ------------------------------------------------------------------ 1.3: gangway members, frames, fittings
+
+test("gangway: welded aluminium is designed with heat-affected-zone strengths (heavier than bolted)", () => {
+  const welded = results.concrete.gangwayDesign, bolted = withP({ gangway: { joints: "bolted" } }).gangwayDesign;
+  assert.ok(welded.alu && welded.welded && !bolted.welded);
+  const area = ([h, b, t]) => h * b - (h - 2 * t) * (b - 2 * t);
+  assert.ok(area(welded.sel.chord) > area(bolted.sel.chord), "welded chords are larger");
+  assert.ok(/Ftyw|HAZ|heat-affected/.test(welded.checks.map((c) => c.working.join(" ")).join(" ")));
+});
+
+test("gangway: every member, weld, the deck, hinge and rollers are checked and pass", () => {
+  const g = results.concrete.gangwayDesign;
+  const names = g.checks.map((c) => c.name).join("|");
+  for (const n of ["Top chord", "Bottom chord", "Diagonals", "Posts", "Cross beams", "Plan bracing", "Diagonal end welds", "Post base welds", "Deck planks", "Hinge pin", "Roller axles", "Roller runway"]) assert.ok(names.includes(n), n);
+  assert.ok(g.checks.every((c) => c.pass));
+  assert.equal(g.members.length, 6);
+  assert.ok(g.G >= g.sw.kPa - 1e-9, "dead load covers the designed self-weight");
+  assert.ok(g.K.leU >= g.a * 1000 - 1e-6, "U-frame buckling length at least a panel");
+});
+
+test("gangway: a longer span needs a deeper or heavier truss, and steel works too", () => {
+  const a = results.concrete.gangwayDesign, b = withP({ layout: { gangwayLength: 20 } }).gangwayDesign;
+  const area = ([h, bb, t]) => h * bb - (h - 2 * t) * (bb - 2 * t);
+  assert.ok(b.h * area(b.sel.chord) > a.h * area(a.sel.chord));
+  const s = withP({ gangway: { material: "steel" } });
+  assert.ok(s.pass && !s.gangwayDesign.alu);
+});
+
+test("framed: the frame is designed from its members and its stiffness is used on the water", () => {
+  const r = results.framed, f = r.frames.walkway;
+  assert.ok(f && f.stringer && f.joist && f.spacing > 0);
+  assert.ok(Math.abs(r.floats.walkway.sec.EI - f.EI) < 1e-6, "module EI is the stringers' EI");
+  assert.ok(!r.checks.some((c) => /supplier capacity/.test(c.name)));
+  for (const n of ["Frame stringers: bending on the water", "Frame joists (cross members)", "Joist to stringer welds", "Finger stringers: root moment in plan"]) assert.ok(r.checks.some((c) => c.name === n), n);
+  const st = analyse({ type: "framed", section: { frame: "timber" } });
+  assert.ok(st.pass && st.frames.walkway.joined === "bolted");
+  const bolted = analyse({ type: "framed", section: { frameJoints: "bolted" } });
+  assert.ok(bolted.frames.walkway.stringer[0] * bolted.frames.walkway.stringer[2] < f.stringer[0] * f.stringer[2], "welded stringers are heavier (HAZ)");
+});
+
+test("chain fittings: shackles, padeye and anchor U-bar are designed", () => {
+  const r = withP({ mooring: { type: "chains" } }), F = r.piles.fittings;
+  assert.ok(F.shackle.mbsEnd >= 3 * F.T - 1e-9 && F.shackle.fits);
+  assert.ok(F.padeye.u <= 1 && F.nib && F.nib.phiV >= F.T);
+  assert.ok(F.ubar.phiN >= F.T && F.ubar.fits);
+  const ifc = exportIFC(r, { author: "test", now: new Date(0) });
+  assert.equal((ifc.match(/IFCDISCRETEACCESSORY\(/g) || []).length, 2 * 2 * r.piles.n, "a padeye and a shackle on every chain");
+});
+
+test("pile guides: root weld no larger than the wall, base plate and roller axle checked", () => {
+  const G = results.concrete.guides;
+  assert.ok(G.weld.weld.leg <= G.shs.t);
+  for (const n of ["Pile guide arm root weld", "Pile guide base plate", "Pile guide roller axle and brackets"]) assert.ok(results.concrete.checks.some((c) => c.name === n && c.pass), n);
+});
+
+test("IFC export carries the gangway members and the frame", () => {
+  const ifc = exportIFC(results.framed, { author: "test", now: new Date(0) });
+  const g = results.framed.gangwayDesign;
+  assert.ok((ifc.match(/Gangway G1 [LR] (Top chord|Bottom chord|Post|Diagonal)/g) || []).length >= 2 * g.truss.mem.length);
+  assert.ok(/IFCRECTANGLEHOLLOWPROFILEDEF\(/.test(ifc));
+  assert.ok(/stringer 1/.test(ifc) && /joist 1/.test(ifc));
+});
