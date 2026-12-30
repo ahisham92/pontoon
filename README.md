@@ -14,7 +14,7 @@ comes from nothing more than the boat length and the number of berths.
 |---|---|
 | Concrete (EPS-cored) | concrete shell on an EPS core, AS 3600 strain-compatibility section |
 | Framed | aluminium, steel or timber frame on HDPE floats |
-| Modular | HDPE cube floats |
+| Modular | HDPE cube floats, one or two layers, with ballast if needed (chosen for you) |
 | Wave attenuator | deep ballasted concrete box, Macagno transmission |
 
 Layouts: one straight arm, an arm with a landward walkway (L), an arm with a T-head, or several
@@ -24,6 +24,23 @@ marina berths.
 Moorings: guide piles, either steel CHS (AS 4100, corrosion allowance), precast concrete square
 or round (AS 3600) or round timber (AS 1720.1), with ground resistance by Broms and φg from
 AS 2159; or crossed studless chains (catenary, corrosion, FOS 3) to concrete anchor blocks.
+
+## Comparing options
+
+The **Compare options** tab designs the same boats, site and layout as every pontoon type on
+every mooring (16 options), each with its own widths, cube build-up and lightest pile, and lists
+which pass, the highest ratio, the widths, the pontoon weight, the mooring and its material.
+**Use** switches the project to that option.
+
+## What is chosen for you
+
+- Walkway and finger widths: the narrowest that passes every floating check. When no width passes
+  (widening does not cure a light pontoon's chine), the usual width is kept and the reason shown.
+- Modular build-up: one layer of cubes, then two, then two with ballast low in the cubes.
+- Piles: the lightest standard size; if none works, the spacing is closed 1 m at a time down to 4 m
+  (switch "close the spacing" off to hold yours).
+- Use: marina berths, or rowing / launching pontoons (AS 3962 Cl 4.13.2.2: 1.0 kPa stability load,
+  125 mm freeboard, floats under at least 85 % of the deck).
 
 ## The checks
 
@@ -49,8 +66,8 @@ The Report button prints all of it.
 
 ## Verification
 
-`engine/verify.js` runs the engine against 23 independent closed-form answers (beam theory,
-Hetényi, free–free vibration, wall-sided formula, linear wave theory, AS 4100, AS 3600, Broms,
+`engine/verify.js` runs the engine against 24 independent closed-form answers (beam theory,
+Hetényi, free–free vibration, wall-sided formula, linear wave theory, AS 4100, AS 3600 (bending and shear with ties), Broms,
 AS/NZS 1170.2, AS 1170.4 and AS 2159 tables, chain catenary, AS 4100 bolts, AS 3962:2020 tables). They run in the app (Verification tab) and in CI.
 Values to confirm before issue are listed in the Design basis tab.
 
