@@ -116,6 +116,29 @@ roller axles), framed pontoon stringers and joists as `IfcMember`, deck mesh as
 mooring arms as struts with the quay wall, steel pontoons, and the beam gangway's stringers,
 posts and handrails; each with a `PT_Design` property set (sizes, levels, governing ratios). The files
 pass the IfcOpenShell schema validator. In Revit: Insert → Link IFC.
+The IFC uses the same designed pile size and SL mesh as the drawings below.
+
+## Drawings
+
+**Drawings** (topbar button or tab) builds a set of A1 construction sheets from the calculation, with
+a generic title block (project, drawing number, revision, status, drawn, checked, scale):
+
+| Sheet | Content |
+|---|---|
+| PT-000 | Cover: drawing list, design criteria, general notes, key plan |
+| PT-100 | General arrangement plan: modules, fingers, berths, piles or anchors or arms with marks, gangway, setting-out dimensions, section marks |
+| PT-101 | Elevation along the walkway and cross-section A-A, with tide levels, seabed and pile toes or mooring lines |
+| PT-200 | Pontoon sections (concrete or attenuator shell with EPS and mesh, framed, modular, steel box or tubes) and the module plan with joint rods |
+| PT-300 | Guide piles (typical pile, section with reinforcement or wall, schedule), or chain/elastic moorings (true-scale elevation, padeye, anchor detail, schedule), or mooring arms (three tide positions, plan, schedule) |
+| PT-400 | Gangway: truss or beam elevation, plan, section, shore hinge and landing rollers, member table |
+| PT-500 | Connections: module joints, finger roots, pile guide frames |
+| PT-600 | Schedules: quantities, reinforcement and members |
+
+Downloads: **PDF** (all sheets, vector), **DXF** (AutoCAD R12, one layer per element such as S-PONT,
+S-PILE, S-REBAR and S-DIMS, all sheets side by side or one sheet at a time; in Revit use Insert →
+Import CAD into a drafting view) and the schedules as **CSV** with every pile, anchor or arm
+coordinate. Status, revision, drawing prefix and names are kept with the project. Scales are the
+AS 1100 preferred scales; levels are RL to the chart datum used in the calculation.
 
 ## Running it
 
